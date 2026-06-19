@@ -1,7 +1,7 @@
 import { zValidator } from "@hono/zod-validator";
 import { Hono } from "hono";
 import nodemailer from "nodemailer";
-import { sendSchema } from "./schemas/email";
+import { batchSchema, sendSchema } from "./schemas/email";
 
 const app = new Hono();
 
@@ -46,6 +46,57 @@ app.post("/send", zValidator("json", sendSchema), async (c) => {
     console.log("error :", error);
     return c.json({ success: false, error: "Failed to send email" }, 400);
   }
+});
+
+app.post("/batch", zValidator("json", batchSchema), async (c) => {
+  const body = c.req.valid("json");
+
+  const transporter = nodemailer.createTransport({
+    host: body.host,
+    port: body.port,
+    auth: {
+      user: body.user,
+      pass: body.pass,
+    },
+  });
+
+  try {
+    await transporter.verify();
+  } catch (error) {
+    console.log("error :", error);
+    return c.json(
+      { success: false, error: "Failed to connect to SMTP server" },
+      400,
+    );
+  }
+
+  const results: { to: string; success: boolean; messageId?: string }[] = [];
+
+  for (const recipient of body.recipients) {
+    try {
+      const mail = await transporter.sendMail({
+        from: body.from || body.user,
+        to: recipient,
+        subject: body.subject,
+        text: body.text,
+        html: body.html,
+      });
+      console.log("Message sent to %s: %s", recipient, mail.messageId);
+      results.push({ to: recipient, success: true, messageId: mail.messageId });
+    } catch (error) {
+      console.log("error sending to %s:", recipient, error);
+      results.push({ to: recipient, success: false });
+    }
+  }
+
+  const sent = results.filter((r) => r.success).length;
+  const failed = results.length - sent;
+
+  return c.json({
+    success: sent > 0,
+    results,
+    summary: { total: results.length, sent, failed },
+  });
 });
 
 export default {
