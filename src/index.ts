@@ -1,5 +1,7 @@
+import { zValidator } from "@hono/zod-validator";
 import { Hono } from "hono";
 import nodemailer from "nodemailer";
+import { sendSchema } from "./schemas/email";
 
 const app = new Hono();
 
@@ -7,18 +9,8 @@ app.get("/health", (c) => {
   return c.text("OK");
 });
 
-app.post("/send", async (c) => {
-  const body = await c.req.json<{
-    host: string;
-    port: number;
-    user: string;
-    pass: string;
-    from?: string;
-    to: string;
-    subject: string;
-    text: string;
-    html?: string;
-  }>();
+app.post("/send", zValidator("json", sendSchema), async (c) => {
+  const body = c.req.valid("json");
 
   const transporter = nodemailer.createTransport({
     host: body.host,

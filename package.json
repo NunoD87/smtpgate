@@ -2,8 +2,10 @@
   "name": "smtpgate",
   "module": "src/index.ts",
   "dependencies": {
+    "@hono/zod-validator": "^0.8.0",
     "hono": "^4.12.26",
-    "nodemailer": "^9.0.1"
+    "nodemailer": "^9.0.1",
+    "zod": "^4.4.3"
   },
   "peerDependencies": {
     "typescript": "^5"
