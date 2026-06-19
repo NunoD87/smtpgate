@@ -1,15 +1,22 @@
 import { zValidator } from "@hono/zod-validator";
 import { Hono } from "hono";
+import { bearerAuth } from "hono/bearer-auth";
+import { logger } from "hono/logger";
 import nodemailer from "nodemailer";
 import { batchSchema, sendSchema } from "./schemas/email";
 
+if (!process.env.API_TOKEN) throw new Error("API_TOKEN env var is required");
+
 const app = new Hono();
+const withAuth = bearerAuth({ token: process.env.API_TOKEN });
+
+app.use("*", logger());
 
 app.get("/health", (c) => {
   return c.text("OK");
 });
 
-app.post("/send", zValidator("json", sendSchema), async (c) => {
+app.post("/send", withAuth, zValidator("json", sendSchema), async (c) => {
   const body = c.req.valid("json");
 
   const transporter = nodemailer.createTransport({
@@ -48,7 +55,7 @@ app.post("/send", zValidator("json", sendSchema), async (c) => {
   }
 });
 
-app.post("/batch", zValidator("json", batchSchema), async (c) => {
+app.post("/batch", withAuth, zValidator("json", batchSchema), async (c) => {
   const body = c.req.valid("json");
 
   const transporter = nodemailer.createTransport({
